@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PackCheck</title>
+<meta name="description" content="Cabin bag and packing checker. Pick your airline and fare, enter your bag size and tick what you are packing to see whether it fits and what needs attention.">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0c10;--card:#141821;--ink:#f1f3f7;--mute:#98a2b6;--line:#2a3140;--sign:#ffc53d;--ok:#4ade94;--warn:#ffc53d;--bad:#ff7a70;--info:#60a5fa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,sans-serif}
+header,main{max-width:560px;margin:auto;padding:0 14px}
+header{padding-top:28px}
+header h1{margin:0;font-weight:900;font-size:2.4rem;letter-spacing:-.02em}
+header h1 span{color:var(--sign)}
+header p{margin:4px 0 0;color:var(--mute)}
+.beta{display:inline-block;margin-top:8px;font-size:.75rem;font-weight:600;color:var(--sign);border:1px solid rgba(255,197,61,.45);border-radius:999px;padding:2px 9px}
+main{padding-bottom:44px}
+h2{font-size:1.15rem;margin:30px 0 10px;border-left:4px solid var(--sign);padding-left:10px}
+h3{font-size:.95rem;color:var(--mute);margin:14px 0 8px}
+select,input[type=number],button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%;min-width:0}
+select{margin-bottom:8px}
+label{font-size:.85rem;color:var(--mute)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.units{display:flex;gap:8px;margin-top:18px}
+.bag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:2px 14px 14px;margin-bottom:12px}
+.bag .row input{background:var(--bg)}
+.tick{display:flex;gap:12px;align-items:center;padding:11px 0;color:var(--ink);font-size:1rem;cursor:pointer}
+.tick input{width:22px;height:22px;flex:none;accent-color:var(--sign)}
+button{cursor:pointer;font-weight:600;margin-top:10px}
+#copy{background:var(--sign);color:#14120a;font-weight:900;border-color:var(--sign)}
+#reset{background:transparent;color:var(--mute);font-size:.9rem}
+canvas{width:100%;display:block;border:2px solid var(--sign);border-radius:12px;touch-action:manipulation;cursor:crosshair}
+input[type=file]{display:none}
+.photo{display:block;border:1px dashed var(--line);border-radius:12px;padding:11px;text-align:center;margin-top:8px;cursor:pointer;color:var(--ink);font-size:.92rem}
+.est-note{margin-top:8px;padding:8px 10px;border-left:3px solid var(--warn);background:rgba(255,197,61,.08);border-radius:6px;color:var(--ink);font-size:.82rem;line-height:1.4}
+.est-note b{color:var(--warn)}
+.meta-box{margin-top:18px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;font-size:.86rem;color:var(--mute);line-height:1.5}
+.meta-box b{color:var(--ink)}
+.meta-box a{color:var(--sign);font-weight:600;text-decoration:none}
+.meta-box a:hover{text-decoration:underline}
+.meta-links{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:8px}
+:focus-visible{outline:3px solid var(--sign);outline-offset:2px}
+.res{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.res strong{font-size:1.12rem;display:block;margin-bottom:2px}
+.ok{border-left-color:var(--ok)}.ok strong{color:var(--ok)}
+.warn{border-left-color:var(--warn)}.warn strong{color:var(--warn)}
+.bad{border-left-color:var(--bad)}.bad strong{color:var(--bad)}
+.info{border-left-color:var(--info)}.info strong{color:var(--info)}
+#top strong{font-size:1.7rem}
+summary{cursor:pointer;padding:12px 0;font-weight:600}
+a{color:var(--sign)}
+small{color:var(--mute);display:block;margin-top:4px}
+footer{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);color:var(--mute);font-size:.8rem;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pack<span>Check</span></h1>
+  <p>Will your bags fly? Find out before you leave home.</p>
+  <span class="beta">Beta v1 · Airline staff &amp; security have final say</span>
+</header>
+<main>
+  <div class="units">
+    <select id="ul" aria-label="Length unit"><option value="1">cm</option><option value="2.54">inches</option></select>
+    <select id="uw" aria-label="Weight unit"><option value="1">kg</option><option value="0.45359237">lbs</option></select>
+  </div>
+
+  <h2>1. Your flights</h2>
+  <select id="f1" aria-label="First airline and ticket"></select>
+  <label class="tick"><input type="checkbox" id="two"> I have a second flight</label>
+  <select id="f2" aria-label="Second airline and ticket" hidden></select>
+
+  <h2>2. Your bags</h2>
+  <small>Tick only what you’re bringing. Your ticket decides which are free.</small>
+  <div id="bags"></div>
+
+  <div id="cam" class="bag" hidden style="padding-top:12px">
+    <div class="est-note"><b>Estimate only — not accurate.</b> Camera angle, lens distortion, folded paper, wheels or handles can skew readings by several cm. Always confirm with a tape measure.</div>
+    <p id="step" aria-live="assertive" style="margin:10px 0 8px;font-weight:600"></p>
+    <canvas id="cv"></canvas>
+    <button type="button" id="undo">Undo last tap</button>
+    <button type="button" id="stop">Cancel photo</button>
+  </div>
+
+  <h2>3. What’s inside</h2>
+  <div id="items"></div>
+  <div id="pbox" hidden style="margin-top:6px">
+    <label>Largest power bank, watt-hours (Wh)
+      <input type="number" id="wh" min="1" step="any" inputmode="decimal" placeholder="e.g. 74 (or mAh × 3.7 ÷ 1000)">
+    </label>
+    <small>Example: 20,000 mAh at 3.7 V = 74 Wh. Wh rating must be clearly printed on the device.</small>
+  </div>
+
+  <h2>Your result</h2>
+  <div id="out" aria-live="polite"></div>
+
+  <details class="bag">
+    <summary>Which other airlines would my cabin bag fit?</summary>
+    <small>Size only, not weight.</small>
+    <div id="all"></div>
+  </details>
+
+  <h2>If staff take your cabin bag at the gate</h2>
+  <div class="bag">
+    <label class="tick"><input type="checkbox"> Remove power banks, spare batteries and vapes</label>
+    <label class="tick"><input type="checkbox"> Keep passport, money and phone</label>
+    <label class="tick"><input type="checkbox"> Keep medicine and valuables</label>
+  </div>
+
+  <button type="button" id="copy">Copy result</button>
+  <button type="button" id="reset">Clear saved bags</button>
+  <small id="msg">Airline staff and airport security have the final say. Photo measurements are rough estimates only.</small>
+
+  <div class="meta-box">
+    <div><b>Privacy &amp; saved data:</b> No accounts, no uploads, no tracking. Your bag sizes and ticks stay only on this device in browser local storage. Tap <i>Clear saved bags</i> above anytime to wipe them.</div>
+    <div class="meta-links">
+      <a href="mailto:s.m.karanja004@gmail.com?subject=PackCheck%20-%20Report%20an%20outdated%20airline%20rule&amp;body=Airline%20%2F%20Ticket%3A%0AWhat%20changed%20or%20looks%20wrong%3A%0AOfficial%20link%20(if%20you%20have%20it)%3A%0A">Report an outdated rule</a>
+      <a href="mailto:s.m.karanja004@gmail.com?subject=PackCheck%20v1%20Feedback&amp;body=What%20worked%20well%3A%0AWhat%20was%20confusing%20or%20missing%3A%0A">Send feedback</a>
+    </div>
+  </div>
+
+  <footer>PackCheck Beta v1 · Data last reviewed Dec 2026</footer>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const SA='https://thesecondangle.com/ryanair-cabin-bag-size-2026/';
+const KQ='https://www.kenya-airways.com/en-ke/plan/baggage-information/hand-baggage/';
+const BA='https://www.britishairways.com/content/en/gb/information/baggage-essentials';
+const LH='https://www.lufthansa.com/md/en/carry-on-baggage';
+
+const F=[
+  {n:'Kenya Airways Economy, EU/US/UK',p:[[40,30,15]],c:[[55,35,25]],all:12,ok:1,u:KQ},
+  {n:'Kenya Airways Economy, other routes',p:[[40,30,15]],c:[[55,35,25]],all:10,ok:1,u:KQ},
+  {n:'Ethiopian Economy',c:[[55,40,20],7],ok:1,m:'Airline pages differ on thickness; the stricter one is used.',u:'https://www.ethiopianairlines.com/ae/en/information/baggage-information/carry-on-baggage'},
+  {n:'Emirates Economy',c:[[55,38,20],7],u:'https://www.opodo.co.uk/our-brand/news/emirates-baggage-allowance/'},
+  {n:'Qatar Airways Economy',c:[[50,37,25],7],ok:1,u:'https://www.qatarairways.com/en-eg/baggage/allowance.html'},
+  {n:'British Airways',p:[[40,30,15],23],c:[[56,45,25],23],k:[[90,75,43],23],ok:1,u:BA},
+  {n:'Lufthansa Economy Basic (short flights)',p:[[40,30,15]],ok:1,u:LH},
+  {n:'Lufthansa Economy Light or Classic',p:[[40,30,15]],c:[[55,40,23],8],ok:1,u:LH},
+  {n:'Ryanair, basic',p:[[40,30,20]],u:SA},
+  {n:'Ryanair, with paid Priority',p:[[40,30,20]],c:[[55,40,20],10],u:SA},
+  {n:'easyJet, basic',p:[[45,36,20]],u:SA},
+  {n:'easyJet, with paid large cabin bag',p:[[45,36,20]],c:[[56,45,25],15],u:SA},
+  {n:'Delta',p:0,c:[[56,35,23]],ok:1,u:'https://www.delta.com/intl/en/baggage/carry-on-baggage'},
+  {n:'Singapore Airlines Economy',c:[0,7],sum:115,ok:1,u:'https://www.singaporeair.com/en_UK/travel-info/baggage/cabin-baggage/'},
+  {n:'My airline isn’t listed',p:[[40,30,20]],c:[[55,40,23]]}
+];
+
+const N=[
+  ['Small bag','Handbag or small backpack. Goes under your seat.',[40,30,20]],
+  ['Cabin bag','Small suitcase. Goes in the overhead locker.',[55,35,23]],
+  ['Checked bag','Big suitcase. You hand it in at the airport.',[75,50,30]]
+];
+
+const B=N.map((_,i)=>({on:i<2,v:[0,0,0,0],est:0}));
+const L=['Height (top to bottom)','Width (side to side)','Thickness (front to back)','Weight'];
+
+$('bags').innerHTML=N.map((x,i)=>`
+  <div class="bag">
+    <label class="tick"><input type="checkbox" data-on="${i}" ${i<2?'checked':''}><span><b>${x[0]}</b><small>${x[1]}</small></span></label>
+    <div id="b${i}">
+      <div class="row">${L.map((l,k)=>`<label>${l} <span class="${k<3?'ul':'uw'}"></span><input type="number" min="0" step="any" inputmode="decimal" data-b="${i}" data-k="${k}"></label>`).join('')}</div>
+      <button type="button" data-pre="${i}">No tape? Use a typical size</button>
+      <label class="photo">Estimate height &amp; width from a front photo<input type="file" accept="image/*" data-ph="${i}" data-side="0"></label>
+      <label class="photo">Estimate thickness from a side photo<input type="file" accept="image/*" data-ph="${i}" data-side="1"></label>
+      <div class="est-note"><b>Photo measurement is a rough estimate, not accurate.</b> Hold an A4 sheet flat against the side facing you, long edge level. Camera angle and rounded corners can throw it off—always confirm with a tape measure or airline sizer.</div>
+    </div>
+  </div>
+`).join('');
+
+const I=[
+  ['Power bank','Carry-on only, max 2 per person. Protect terminals individually (pouch, tape or original packaging). No recharging on board; avoid using it to charge devices in flight.'],
+  ['Drinks, liquids, creams or spreads','Use containers of 100 ml or less in a clear sealed bag (1 L max) for most airports. Major UK airports allow liquids to stay inside your bag without a clear plastic bag; rules vary on connections.'],
+  ['Vape','Carry it in the cabin or on your person, never in checked luggage. Do not charge during flight. Some countries ban vapes.'],
+  ['Lighter','Never in checked luggage. One small cigarette lighter (not unabsorbed liquid fuel) or one small packet of safety matches may be carried on your person only. Refills, strike-anywhere, blue-flame/cigar and uncapped battery lighters are forbidden.'],
+  ['Scissors or knife','Knives go in checked luggage. Checked baggage (blades wrapped/sheathed) is safest for scissors too. Cabin limits vary: EU/UK/Canada allow blades ≤6 cm from pivot; US TSA allows <4 in; many airports refuse all scissors.'],
+  ['Daily medicine','Keep in your cabin bag, with your prescription or doctor’s note.'],
+  ['Laptop, phone or camera','Keep in the cabin where possible. If checked, must be completely switched off (not sleep/hibernation mode) and protected from damage.'],
+  ['Fresh food, meat or seeds','Many countries restrict or ban these on arrival—check your destination rules.']
+];
+
+for(const s of [$('f1'),$('f2')]){
+  s.add(new Option('Choose airline and ticket',''));
+  F.forEach((f,i)=>s.add(new Option(f.n,i)));
+}
+$('items').innerHTML=I.map((x,i)=>`<label class="tick"><input type="checkbox" data-i="${i}"> ${x[0]}</label>`).join('');
+
+const card=(c,t,b)=>`<div class="res ${c}"><strong>${t}</strong>${b}</div>`;
+const unit=k=>+$(k<3?'ul':'uw').value;
+function fill(){
+  document.querySelectorAll('[data-k]').forEach(e=>{
+    const k=+e.dataset.k,n=B[+e.dataset.b].v[k];
+    e.value=n>0?+(n/unit(k)).toFixed(1):'';
+  });
+  for(const u of ['ul','uw'])document.querySelectorAll('.'+u).forEach(e=>e.textContent=$(u).selectedOptions[0].text);
+}
+const len=n=>+(n/unit(0)).toFixed(1)+' '+$('ul').selectedOptions[0].text;
+const wt=n=>+(n/unit(3)).toFixed(1)+' '+$('uw').selectedOptions[0].text;
+const estLabel=est=>est==='photo'?'Photo estimate (not accurate)':est==='preset'?'Typical-size preset (estimate)':'Estimate (not accurate)';
+
+let summaryLines=[];
+let usedEstimate=false;
+
+function check(f,i){
+  const b=B[i],name=N[i][0],d=b.v.slice(0,3),kg=b.v[3];
+  const rule=i===0?f.p:i===1?f.c:null;
+  if(b.est)usedEstimate=true;
+
+  if(i===0&&rule===0){summaryLines.push(`${name}: under-seat only`);return card('warn',name+': must fit under the seat','No size limit checked for this airline.');}
+  if(i===1&&!rule){summaryLines.push(`${name}: not in this ticket`);return card('bad',name+': not in this ticket','Add it to your booking or leave it at home.');}
+  if(i<2&&!rule){summaryLines.push(`${name}: no separate allowance`);return card('warn',name+': no separate allowance listed','Pack it inside your cabin bag, or check your booking before you go.');}
+  if(d.some(n=>!n)){summaryLines.push(`${name}: size missing`);return card('',name+': enter its size','All three sizes are needed.');}
+
+  const s=[...d].sort((a,z)=>z-a);
+  if(i===2&&f.k){
+    const big=s.some((n,j)=>n>f.k[0][j])||kg>f.k[1];
+    const st=big?'over limit':!kg?'size fits, weigh it & confirm fare':b.est?'estimate only — confirm size & fare':'fits size/weight — confirm fare includes it';
+    const note=b.est?` ${estLabel(b.est)}: verify with a tape measure.`:'';
+    summaryLines.push(`${name}: ${st}`);
+    return card(big?'bad':'warn',name+': '+st,`Limit ${f.k[0].map(len).join(' × ')}, ${wt(f.k[1])}. Your ticket says if it is included.${note}`);
+  }
+  if(i===2){
+    const big=s[0]+s[1]+s[2]>158||kg>23;
+    const st=big?'may cost extra':'check your ticket';
+    const note=b.est?` ${estLabel(b.est)}: verify with a tape measure.`:'';
+    summaryLines.push(`${name}: ${st}`);
+    return card('warn',name+': '+st,`Checked limits vary. A common one is ${len(158)} (all three sizes added) and ${wt(23)}.${note}`);
+  }
+
+  const sum=i===1&&f.sum,box=sum?0:[...rule[0]].sort((a,z)=>z-a),over=sum?s[0]+s[1]+s[2]-sum:Math.max(...s.map((n,j)=>n-box[j]));
+  const max=f.all||rule[1],load=f.all?B[0].v[3]*B[0].on+B[1].v[3]*B[1].on:kg;
+  const missing=max&&(f.all?(B[0].on&&!B[0].v[3])||(B[1].on&&!B[1].v[3]):!kg);
+
+  let c='ok',t='fits',why=`${f.m||''} Limit ${sum?len(sum)+' for all three sizes added':rule[0].map(len).join(' × ')}${max?', '+wt(max)+(f.all?' for both bags together':''):''}. `;
+  if(b.est&&Math.abs(over)<=4){
+    c='warn';t='too close to call (estimate)';
+    why+=`${estLabel(b.est)} is within ${len(4)} of the limit. Measure with a tape measure before travelling. `;
+  }else if(over>0){
+    c='bad';t='too big';why+=`Over by ${len(over)}. `;
+    if(b.est)why+=`${estLabel(b.est)}—confirm with a tape measure. `;
+  }
+  if(max&&load>max){c='bad';t=t==='too big'?'too big and heavy':'too heavy';why+=`Over by ${wt(load-max)}. `;}
+  if(c==='ok'){
+    if(missing){c='warn';t='size fits, weigh it';}
+    else if(b.est){c='warn';t='likely fits (estimate only)';why+=`${estLabel(b.est)}—verify with a tape measure. `;}
+    else if(!f.ok||!max){c='warn';t='likely fits';if(!max)why+='Weight limit not checked. ';}
+  }
+  why+=f.u?`<small><a href="${f.u}" target="_blank" rel="noopener">${f.ok?'Airline page':'Third-party source, confirm with airline'}</a>, checked Dec 2026.</small>`:'<small>Common sizes only. Check your airline’s website.</small>';
+  summaryLines.push(`${name}: ${t}`);
+  return card(c,name+': '+t,why);
+}
+
+function update(){
+  summaryLines=[];
+  usedEstimate=false;
+  $('f2').hidden=!$('two').checked;
+  B.forEach((b,i)=>$('b'+i).hidden=!b.on);
+
+  let out='';
+  const legs=$('two').checked?['f1','f2']:['f1'];
+  for(const id of legs){
+    const raw=$(id).value;
+    if(raw===''){out+=card('','Choose your airline','');continue;}
+    const f=F[+raw];
+    summaryLines.push(`[${f.n}]`);
+    out+=`<h3>${f.n}</h3>`+B.map((b,i)=>b.on?check(f,i):'').join('');
+  }
+
+  const picked=[...document.querySelectorAll('[data-i]:checked')].map(e=>+e.dataset.i);
+  $('pbox').hidden=!picked.includes(0);
+  const whVal=Math.max(0,Number($('wh').value)||0);
+
+  for(const i of picked){
+    let c='info',t=I[i][0],x=I[i][1];
+    if(!i){
+      if(!whVal){c='warn';x+=' Enter its watt-hours above to check capacity.';}
+      else if(whVal>160){c='bad';t='Power bank not allowed';x='Over 160 Wh is forbidden on aircraft. Leave it at home.';}
+      else if(whVal>100){c='warn';t='Power bank: 101–160 Wh';x='Requires airline approval in 2026, and is forbidden for passengers and crew from 1 Jan 2027 (IATA DGR 68th Ed.). '+x;}
+      else{c='ok';t='Power bank: ≤100 Wh';x='Within the 100 Wh limit. '+x;}
+    }
+    summaryLines.push(`Item: ${t}`);
+    out+=card(c,t,x+'<small>Airline, airport &amp; country rules may be stricter.</small>');
+  }
+
+  const count=k=>out.split(`class="res ${k}"`).length-1;
+  const bad=count('bad'),todo=count(''),warn=count('warn');
+  const top=bad?['bad',`Not ready: ${bad} to fix`]:todo?['','Fill in the steps above']:warn?['warn',`Almost: ${warn} to check`]:B.some(b=>b.on)?['ok','Your bags look ready']:['','Tick a bag'];
+  $('out').innerHTML=`<div id="top">${card(top[0],top[1],'')}</div>`+out;
+
+  const c=B[1].v.slice(0,3).sort((a,z)=>z-a);
+  $('all').innerHTML=c[2]?F.filter(f=>f.c&&f.u).map(f=>{
+    const fit=f.sum?c[0]+c[1]+c[2]<=f.sum:[...f.c[0]].sort((a,z)=>z-a).every((n,j)=>c[j]<=n);
+    return `<p>${fit?'✅':'❌'} ${f.n}${f.ok?'':' (unconfirmed)'}</p>`;
+  }).join(''):'<p>Enter your cabin bag size first.</p>';
+
+  try{localStorage.setItem('pc',JSON.stringify(B));}catch(e){}
+}
+
+const cv=$('cv'),g=cv.getContext('2d');
+let img,job,pts=[];
+const ask=()=>[
+  '1. Tap one end of the A4 paper’s long edge',
+  '2. Tap the other end of that edge',
+  ...(job.side?['3. Tap the front of the bag','4. Tap the back of the bag']:['3. Tap the top of the bag','4. Tap the bottom','5. Tap the left side','6. Tap the right side'])
+];
+function draw(){
+  g.drawImage(img,0,0,cv.width,cv.height);
+  g.fillStyle='#ffc53d';
+  for(const p of pts){g.beginPath();g.arc(p[0],p[1],10,0,Math.PI*2);g.fill();}
+  $('step').textContent=ask()[pts.length]||'';
+}
+cv.onclick=e=>{
+  if(!img||!job)return;
+  const r=cv.getBoundingClientRect(),k=cv.width/r.width;
+  pts.push([(e.clientX-r.left)*k,(e.clientY-r.top)*k]);
+  if(pts.length<ask().length)return draw();
+  const dist=j=>Math.hypot(pts[j][0]-pts[j+1][0],pts[j][1]-pts[j+1][1]);
+  const ref=dist(0),b=B[job.i];
+  if(ref>20){
+    if(job.side)b.v[2]=29.7*dist(2)/ref;
+    else{b.v[0]=29.7*dist(2)/ref;b.v[1]=29.7*dist(4)/ref;}
+    b.est='photo';
+  }
+  $('cam').hidden=true;fill();update();$('b'+job.i).scrollIntoView({behavior:'smooth'});
+};
+$('undo').onclick=()=>{if(pts.length){pts.pop();draw();}};
+$('stop').onclick=()=>{$('cam').hidden=true;img=null;job=null;pts=[];};
+
+document.addEventListener('change',e=>{
+  const t=e.target,d=t.dataset||{};
+  if(d.on!==undefined)B[+d.on].on=t.checked;
+  if(d.ph!==undefined&&t.files&&t.files[0]){
+    const r=new FileReader();
+    r.onload=()=>{
+      img=new Image();
+      img.onerror=()=>{$('msg').textContent='Could not open that image. Try another photo or enter sizes manually.';};
+      img.onload=()=>{
+        job={i:+d.ph,side:+d.side};pts=[];
+        cv.width=1000;cv.height=Math.max(1,Math.round(1000*img.height/img.width));
+        $('cam').hidden=false;draw();$('cam').scrollIntoView({behavior:'smooth'});
+      };
+      img.src=r.result;
+    };
+    r.readAsDataURL(t.files[0]);t.value='';
+  }
+  if(t.id==='ul'||t.id==='uw')fill();
+  update();
+});
+
+document.addEventListener('input',e=>{
+  const t=e.target,d=t.dataset||{};
+  if(d.k!==undefined){
+    const k=+d.k,val=Math.max(0,Number(t.value)||0);
+    B[+d.b].v[k]=val*unit(k);
+    if(k<3)B[+d.b].est=0;
+  }
+  update();
+});
+
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-pre]');
+  if(!btn)return;
+  const i=+btn.dataset.pre;
+  N[i][2].forEach((n,k)=>B[i].v[k]=n);
+  B[i].est='preset';fill();update();
+});
+
+$('copy').onclick=async()=>{
+  const tail=usedEstimate
+    ?'\nNote: Photo/preset sizes are rough estimates only. Measure with a tape before flying. Airline staff & security have final say.'
+    :'\nNote: Airline staff & security have final say.';
+  const text='PackCheck (Beta v1)\n'+summaryLines.join('\n')+tail;
+  try{await navigator.clipboard.writeText(text);$('msg').textContent='Result copied.';}
+  catch(e){$('msg').textContent='Couldn’t copy. Take a screenshot instead.';}
+};
+
+$('reset').onclick=()=>{
+  N.forEach((_,i)=>{B[i].on=i<2;B[i].v=[0,0,0,0];B[i].est=0;const el=document.querySelector(`[data-on="${i}"]`);if(el)el.checked=i<2;});
+  try{localStorage.removeItem('pc');}catch(e){}
+  fill();update();$('msg').textContent='Saved bags cleared.';
+};
+
+try{
+  const o=JSON.parse(localStorage.getItem('pc'));
+  if(Array.isArray(o))o.forEach((b,i)=>{
+    if(!B[i]||!b)return;
+    B[i].on=!!b.on;
+    if(Array.isArray(b.v)&&b.v.length===4)B[i].v=b.v.map(n=>Math.max(0,Number(n)||0));
+    B[i].est=(b.est==='photo'||b.est==='preset'||b.est===1)?b.est:0;
+    const el=document.querySelector(`[data-on="${i}"]`);
+    if(el)el.checked=B[i].on;
+  });
+}catch(e){}
+
+fill();update();
+</script>
+</body>
+</html>
